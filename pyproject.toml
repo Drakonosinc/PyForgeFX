@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyforgefx"
+version = "1.0.0"
+description = "Modular 2D SpriteSheet Animation, Procedural Frame Generation, Particles, Motion Trails, and Camera Effects library for Pygame."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [
+    { name = "Drakonosinc" }
+]
+requires-python = ">=3.9"
+dependencies = [
+    "pygame-ce>=2.4.0; python_version>='3.12'",
+    "Pillow>=10.0.0",
+    "numpy>=1.24.0",
+]
+keywords = ["pygame", "spritesheet", "animation", "particles", "visual-effects", "2d-graphics", "gamedev"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Games/Entertainment",
+    "Topic :: Multimedia :: Graphics",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
