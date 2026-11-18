@@ -27,5 +27,9 @@ classifiers = [
     "Topic :: Multimedia :: Graphics",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Drakonosinc/PyForgeFX"
+Repository = "https://github.com/Drakonosinc/PyForgeFX"
+
 [tool.setuptools.packages.find]
 where = ["src"]
