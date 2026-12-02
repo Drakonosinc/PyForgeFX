@@ -1,30 +1,39 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyforgefx"
-version = "1.0.0"
+dynamic = ["version"]
 description = "Modular 2D SpriteSheet Animation, Procedural Frame Generation, Particles, Motion Trails, and Camera Effects library for Pygame."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE.md"]
 authors = [
     { name = "Drakonosinc" }
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
-    "pygame-ce>=2.4.0; python_version>='3.12'",
-    "Pillow>=10.0.0",
-    "numpy>=1.24.0",
+    "pygame-ce>=2.4.0",
 ]
 keywords = ["pygame", "spritesheet", "animation", "particles", "visual-effects", "2d-graphics", "gamedev"]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Games/Entertainment",
     "Topic :: Multimedia :: Graphics",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+gif = [
+    "Pillow>=10.0.0",
 ]
 
 [project.urls]
@@ -33,3 +42,9 @@ Repository = "https://github.com/Drakonosinc/PyForgeFX"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "pyforgefx._version.__version__"}
+
+[tool.setuptools.package-data]
+pyforgefx = ["py.typed"]

@@ -2,24 +2,67 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
+import warnings
 import pygame
+
+from .._utils import scale_surface
+
+
+@dataclass(frozen=True, slots=True)
+class RowMetadata:
+    """Describes the cell geometry and frame count of one row inside a SpriteSheet."""
+
+    frame_width: int
+    frame_height: int
+    num_frames: int
+    y_offset: int = 0
 
 
 class SpriteSheet:
-    """Slices any `pygame.Surface` or image file into individual animation frames.
+    """Slices any ``pygame.Surface`` or image file into individual animation frames.
 
     Completely decoupled from any specific game architecture: accepts standard
-    file paths or `pygame.Surface` instances and returns lists of `pygame.Surface` frames.
+    file paths or ``pygame.Surface`` instances and returns lists of ``pygame.Surface`` frames.
     """
 
-    def __init__(self, source: str | Path | pygame.Surface) -> None:
+    def __init__(
+        self,
+        source: str | Path | pygame.Surface,
+        *,
+        frame_count: int | None = None,
+        row_metadata: Sequence[RowMetadata] | None = None,
+    ) -> None:
         if isinstance(source, pygame.Surface):
-            self.sheet = source.convert_alpha() if pygame.display.get_init() and pygame.display.get_surface() else source.copy()
+            self.sheet = (
+                source.convert_alpha()
+                if pygame.display.get_init() and pygame.display.get_surface()
+                else source.copy()
+            )
         else:
             loaded = pygame.image.load(str(source))
-            self.sheet = loaded.convert_alpha() if pygame.display.get_init() and pygame.display.get_surface() else loaded
+            self.sheet = (
+                loaded.convert_alpha()
+                if pygame.display.get_init() and pygame.display.get_surface()
+                else loaded
+            )
+
+        if row_metadata is not None:
+            self.row_metadata: tuple[RowMetadata, ...] | None = tuple(row_metadata)
+        elif frame_count is not None and int(frame_count) > 0:
+            n = int(frame_count)
+            self.row_metadata = (
+                RowMetadata(
+                    frame_width=max(1, self.width // n),
+                    frame_height=max(1, self.height),
+                    num_frames=n,
+                    y_offset=0,
+                ),
+            )
+        else:
+            self.row_metadata = None
 
     @property
     def width(self) -> int:
@@ -28,6 +71,10 @@ class SpriteSheet:
     @property
     def height(self) -> int:
         return self.sheet.get_height()
+
+    @property
+    def num_rows(self) -> int:
+        return len(self.row_metadata) if self.row_metadata is not None else 1
 
     def get_frame(
         self,
@@ -38,14 +85,26 @@ class SpriteSheet:
         scale: tuple[int, int] | None = None,
         flip_x: bool = False,
         flip_y: bool = False,
+        smooth: bool = True,
     ) -> pygame.Surface:
-        """Extract a rectangular region `(x, y, width, height)` as an independent alpha Surface."""
-        frame = pygame.Surface((int(width), int(height)), pygame.SRCALPHA)
-        frame.blit(self.sheet, (0, 0), pygame.Rect(int(x), int(y), int(width), int(height)))
+        """Extract a rectangular region ``(x, y, width, height)`` as an independent alpha Surface."""
+        rx, ry = int(x), int(y)
+        rw, rh = int(width), int(height)
+        if rw <= 0 or rh <= 0:
+            raise ValueError(f"Frame dimensions must be positive, got ({rw}, {rh}).")
+        if rx < 0 or ry < 0 or rx + rw > self.width or ry + rh > self.height:
+            warnings.warn(
+                f"Region ({rx}, {ry}, {rw}, {rh}) exceeds SpriteSheet bounds ({self.width}, {self.height}).",
+                UserWarning,
+                stacklevel=2,
+            )
+
+        frame = pygame.Surface((rw, rh), pygame.SRCALPHA)
+        frame.blit(self.sheet, (0, 0), pygame.Rect(rx, ry, rw, rh))
         if flip_x or flip_y:
             frame = pygame.transform.flip(frame, flip_x, flip_y)
-        if scale is not None and (frame.get_width(), frame.get_height()) != (int(scale[0]), int(scale[1])):
-            frame = pygame.transform.smoothscale(frame, (int(scale[0]), int(scale[1])))
+        if scale is not None:
+            frame = scale_surface(frame, scale, smooth=smooth)
         return frame
 
     def slice_grid(
@@ -57,18 +116,38 @@ class SpriteSheet:
         scale: tuple[int, int] | None = None,
         flip_x: bool = False,
         flip_y: bool = False,
+        smooth: bool = True,
     ) -> list[pygame.Surface]:
-        """Slice the sprite sheet into a list of frames using a fixed cell size `(frame_width, frame_height)`."""
-        fw = max(1, int(frame_width))
-        fh = max(1, int(frame_height))
+        """Slice the sprite sheet into a list of frames using a fixed cell size ``(frame_width, frame_height)``."""
+        fw = int(frame_width)
+        fh = int(frame_height)
+        if fw <= 0 or fh <= 0:
+            raise ValueError(f"Grid cell dimensions must be positive, got ({fw}, {fh}).")
+        if self.width % fw != 0 or self.height % fh != 0:
+            warnings.warn(
+                f"SpriteSheet size ({self.width}x{self.height}) is not evenly divisible by cell ({fw}x{fh}).",
+                UserWarning,
+                stacklevel=2,
+            )
+
         cols = max(1, self.width // fw)
         rows = max(1, self.height // fh)
 
-        row_indices: Sequence[int] = [int(row)] if row is not None else range(rows)
+        if row is not None:
+            r_idx = int(row)
+            if r_idx < 0 or r_idx >= rows:
+                warnings.warn(
+                    f"Row {r_idx} is out of range for SpriteSheet grid with {rows} row(s).",
+                    UserWarning,
+                    stacklevel=2,
+                )
+                return []
+            row_indices: Sequence[int] = [r_idx]
+        else:
+            row_indices = range(rows)
+
         frames: list[pygame.Surface] = []
         for r in row_indices:
-            if r < 0 or r >= rows:
-                continue
             for c in range(cols):
                 frames.append(
                     self.get_frame(
@@ -79,6 +158,7 @@ class SpriteSheet:
                         scale=scale,
                         flip_x=flip_x,
                         flip_y=flip_y,
+                        smooth=smooth,
                     )
                 )
                 if num_frames is not None and len(frames) >= int(num_frames):
@@ -87,27 +167,104 @@ class SpriteSheet:
 
     def slice_strip(
         self,
-        num_frames: int,
+        num_frames: int | None = None,
         row: int = 0,
-        total_rows: int = 1,
+        total_rows: int | None = None,
         scale: tuple[int, int] | None = None,
         flip_x: bool = False,
         flip_y: bool = False,
+        smooth: bool = True,
     ) -> list[pygame.Surface]:
-        """Slice a horizontal strip of `num_frames` equal-width cells from `row`."""
-        n = max(1, int(num_frames))
-        r_total = max(1, int(total_rows))
+        """Slice a horizontal strip of ``num_frames`` equal-width cells from ``row``."""
+        r_idx = int(row)
+
+        if self.row_metadata is not None:
+            actual_rows = len(self.row_metadata)
+            if total_rows is not None and int(total_rows) != actual_rows:
+                warnings.warn(
+                    f"total_rows={total_rows} does not match recorded row count {actual_rows}.",
+                    UserWarning,
+                    stacklevel=2,
+                )
+            if r_idx < 0 or r_idx >= actual_rows:
+                warnings.warn(
+                    f"Row {r_idx} is out of range for SpriteSheet with {actual_rows} recorded row(s).",
+                    UserWarning,
+                    stacklevel=2,
+                )
+                return []
+
+            meta = self.row_metadata[r_idx]
+            if num_frames is None:
+                n = meta.num_frames
+            else:
+                n = int(num_frames)
+                if n <= 0:
+                    raise ValueError(f"num_frames must be positive, got {n}.")
+                if n != meta.num_frames:
+                    warnings.warn(
+                        f"Requested num_frames={n} differs from recorded row frame count {meta.num_frames}.",
+                        UserWarning,
+                        stacklevel=2,
+                    )
+
+            count = min(n, meta.num_frames)
+            return [
+                self.get_frame(
+                    c * meta.frame_width,
+                    meta.y_offset,
+                    meta.frame_width,
+                    meta.frame_height,
+                    scale=scale,
+                    flip_x=flip_x,
+                    flip_y=flip_y,
+                    smooth=smooth,
+                )
+                for c in range(count)
+            ]
+
+        if num_frames is None:
+            raise ValueError(
+                "num_frames is required when slicing a SpriteSheet without recorded strip metadata."
+            )
+        n = int(num_frames)
+        if n <= 0:
+            raise ValueError(f"num_frames must be positive, got {n}.")
+
+        r_total = 1 if total_rows is None else int(total_rows)
+        if r_total <= 0:
+            raise ValueError(f"total_rows must be positive, got {r_total}.")
+
+        if r_idx < 0 or r_idx >= r_total:
+            warnings.warn(
+                f"Row {r_idx} is out of range for total_rows={r_total}; pass total_rows >= {r_idx + 1}.",
+                UserWarning,
+                stacklevel=2,
+            )
+            return []
+
+        if self.width % n != 0 or self.height % r_total != 0:
+            warnings.warn(
+                f"SpriteSheet size ({self.width}x{self.height}) is not evenly divisible by {n}x{r_total}.",
+                UserWarning,
+                stacklevel=2,
+            )
+
         fw = max(1, self.width // n)
         fh = max(1, self.height // r_total)
-        return self.slice_grid(
-            frame_width=fw,
-            frame_height=fh,
-            num_frames=n,
-            row=row,
-            scale=scale,
-            flip_x=flip_x,
-            flip_y=flip_y,
-        )
+        return [
+            self.get_frame(
+                c * fw,
+                r_idx * fh,
+                fw,
+                fh,
+                scale=scale,
+                flip_x=flip_x,
+                flip_y=flip_y,
+                smooth=smooth,
+            )
+            for c in range(n)
+        ]
 
     def save(self, output_path: str | Path) -> Path:
         """Persist the underlying spritesheet surface to a PNG file on disk."""
