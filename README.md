@@ -1,5 +1,6 @@
 # ✨ PyForgeFX — Modular 2D SpriteSheet Animation, Procedural FX, Game Feel & Particle Engine for Pygame
 
+[![CI](https://github.com/Drakonosinc/PyForgeFX/actions/workflows/ci.yml/badge.svg)](https://github.com/Drakonosinc/PyForgeFX/actions/workflows/ci.yml)
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-4B32C3?logo=read-the-docs&logoColor=white)](https://deepwiki.com/Drakonosinc/PyForgeFX)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Pygame](https://img.shields.io/badge/Pygame--CE-2D_Graphics-00B4AB)
